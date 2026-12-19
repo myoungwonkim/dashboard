@@ -4,16 +4,19 @@ import {isCountryFilter} from './countries.mts';
 import {fetchCohortRetention,type RetentionData} from './ga4-cohort.mts';
 /** @deprecated Kept for tests/fixtures; live lookups use the apps registry. */
 export const properties = {bazi:'550050295',sudoku:'558243778'} as const;
-export type Query={app:string,days:number,startDate?:string,endDate?:string,country:string,os:string};
+export type Query={app:string,days:number,startDate?:string,endDate?:string,country:string,os:string,channel?:'app'|'web'};
 export class GAError extends Error { code:string; status:number; constructor(code:string,status=502){super(code);this.code=code;this.status=status;} }
 export function parseQuery(input:Record<string,unknown>):Query {
  if(typeof input.app!=='string'||!SLUG_RE.test(input.app)||!isCountryFilter(input.country)||!['all','android','ios'].includes(String(input.os))) throw new GAError('invalid_query',400);
  try{return {app:input.app,...queryDates(input),country:String(input.country),os:String(input.os)};}catch{throw new GAError('invalid_query',400);}
 }
+function platforms(q:Query){
+ return q.channel==='web'?['web']:['Android','iOS'];
+}
 function dimensionFilter(q:Query){
  const exact=(fieldName:string,value:string)=>({filter:{fieldName,stringFilter:{matchType:'EXACT',value,caseSensitive:true}}});
- // Only app traffic; web streams in the same property are excluded.
- const expressions:unknown[]=[{filter:{fieldName:'platform',inListFilter:{values:['Android','iOS']}}}];
+ // Native apps exclude web streams in the same property. Websites query the web stream.
+ const expressions:unknown[]=[{filter:{fieldName:'platform',inListFilter:{values:platforms(q)}}}];
  if(q.country!=='all')expressions.push(exact('countryId',q.country));
  if(q.os!=='all')expressions.push(exact('operatingSystem',q.os==='android'?'Android':'iOS'));
  return {andGroup:{expressions}};
@@ -203,7 +206,7 @@ export type PropertyCheck={app:string;propertyId:string;ok:boolean;code:string};
 /** Lightweight connection probe — one metric only, so P1 deep reports cannot block setup. */
 export async function probeProperty(propertyId:string,token:string,fetcher:typeof fetch=fetch){
  if(!/^\d{6,12}$/.test(propertyId))throw new GAError('invalid_query',400);
- const body={requests:[{dateRanges:[{startDate:'7daysAgo',endDate:'yesterday'}],metrics:[{name:'activeUsers'}],dimensionFilter:{filter:{fieldName:'platform',inListFilter:{values:['Android','iOS']}}},limit:'1'}]};
+ const body={requests:[{dateRanges:[{startDate:'7daysAgo',endDate:'yesterday'}],metrics:[{name:'activeUsers'}],limit:'1'}]};
  await runBatch(propertyId,token,body,fetcher);
 }
 

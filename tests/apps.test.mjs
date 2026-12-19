@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateAppInput,appBadges,SLUG_RE} from '../lib/apps.ts';
+import {validateAppInput,appBadges,ga4Channel,SLUG_RE} from '../lib/apps.ts';
 
 test('slug and field validation for app registry',()=>{
  assert.equal(SLUG_RE.test('bazi'),true);
@@ -21,4 +21,10 @@ test('slug and field validation for app registry',()=>{
 test('connection badges reflect partial links',()=>{
  const badges=appBadges({ga4PropertyId:'1',admobAndroidAppId:null,admobIosAppId:null,androidPkg:'com.a.b',appleAppId:null,afAndroidId:null,afIosId:null});
  assert.deepEqual(badges,{ga4:true,admob:false,play:true,asc:false,appsflyer:false});
+});
+
+test('web properties without native store IDs use the web GA4 channel',()=>{
+ assert.equal(ga4Channel({androidPkg:null,appleAppId:null,iosBundleId:null}),'web');
+ assert.equal(ga4Channel({androidPkg:'com.nolsoopgames.bazi',appleAppId:null,iosBundleId:null}),'app');
+ assert.equal(ga4Channel({androidPkg:null,appleAppId:'1234567890',iosBundleId:null}),'app');
 });

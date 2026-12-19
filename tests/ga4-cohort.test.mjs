@@ -18,6 +18,9 @@ test('cohort body uses retention expression and single-day cohorts',()=>{
  assert.equal(body.cohortSpec.cohortsRange.endOffset,14);
  assert.equal(body.metrics[2].expression,'cohortActiveUsers/cohortTotalUsers');
  assert.ok(body.dimensionFilter.andGroup.expressions.some(e=>e.filter?.fieldName==='operatingSystem'));
+ assert.deepEqual(body.dimensionFilter.andGroup.expressions[0].filter.inListFilter.values,['Android','iOS']);
+ const web=cohortReportBody({app:'ua-lab',days:30,startDate:'2024-01-01',endDate:'2024-01-30',country:'all',os:'all',channel:'web'});
+ assert.deepEqual(web.dimensionFilter.andGroup.expressions[0].filter.inListFilter.values,['web']);
 });
 
 test('parseCohortReport builds matrix and averages',()=>{
