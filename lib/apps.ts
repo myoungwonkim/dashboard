@@ -94,6 +94,11 @@ export function validateAppInput(input:Record<string,unknown>,{partial=false}:{p
  };
 }
 
+/** Websites have GA4 but no native store IDs. Native apps keep Android/iOS streams only. */
+export function ga4Channel(app:Pick<AppRecord,'androidPkg'|'appleAppId'|'iosBundleId'>):'app'|'web'{
+ return app.androidPkg||app.appleAppId||app.iosBundleId?'app':'web';
+}
+
 export function appBadges(app:Pick<AppRecord,'ga4PropertyId'|'admobAndroidAppId'|'admobIosAppId'|'androidPkg'|'appleAppId'|'afAndroidId'|'afIosId'>){
  return {
   ga4:!!app.ga4PropertyId,

@@ -67,7 +67,7 @@ export function mergeRetentionRows(groups:RetentionRow[][]):RetentionRow[]{
 }
 
 function dimensionFilter(q:Query,includeAudienceFilters:boolean){
- const expressions:unknown[]=[{filter:{fieldName:'platform',inListFilter:{values:['Android','iOS']}}}];
+ const expressions:unknown[]=[{filter:{fieldName:'platform',inListFilter:{values:q.channel==='web'?['web']:['Android','iOS']}}}];
  if(includeAudienceFilters){
   if(q.country!=='all')expressions.push({filter:{fieldName:'countryId',stringFilter:{matchType:'EXACT',value:q.country,caseSensitive:true}}});
   if(q.os!=='all')expressions.push({filter:{fieldName:'operatingSystem',stringFilter:{matchType:'EXACT',value:q.os==='android'?'Android':'iOS',caseSensitive:true}}});

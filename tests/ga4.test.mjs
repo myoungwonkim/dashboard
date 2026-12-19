@@ -11,7 +11,14 @@ const reports={reports:[
 ]};
 const crash={reports:[{metricHeaders:[{name:'crashAffectedUsers'},{name:'crashFreeUsersRate'}],rows:[{metricValues:[{value:'1'},{value:'0.95'}]}]}]};
 test('only slug app IDs and bounded filters accepted',()=>{assert.deepEqual(parseQuery(query),query);for(const patch of [{app:'550050295'},{app:'__proto__'},{days:365},{country:'ZZ'},{os:'web'}])assert.throws(()=>parseQuery({...query,...patch}));assert.deepEqual(parseQuery({...query,app:'new-game'}).app,'new-game');assert.equal(parseQuery({...query,country:'TW'}).country,'TW');});
-test('filters and yesterday-relative dates apply to both reports',()=>{const requests=reportsBody(query).requests;assert.equal(requests.length,5);assert.equal(requests[0].dateRanges[0].startDate,'7daysAgo');assert.equal(requests[0].dateRanges[0].endDate,'yesterday');assert.deepEqual(requests[0].dimensionFilter,requests[1].dimensionFilter);assert.equal(requests[0].dimensionFilter.andGroup.expressions.length,3);assert.equal(crashBody(query).requests[0].metrics.map(m=>m.name).join(','),'crashAffectedUsers,crashFreeUsersRate');});
+test('filters and yesterday-relative dates apply to both reports',()=>{const requests=reportsBody(query).requests;assert.equal(requests.length,5);assert.equal(requests[0].dateRanges[0].startDate,'7daysAgo');assert.equal(requests[0].dateRanges[0].endDate,'yesterday');assert.deepEqual(requests[0].dimensionFilter,requests[1].dimensionFilter);assert.equal(requests[0].dimensionFilter.andGroup.expressions.length,3);assert.deepEqual(requests[0].dimensionFilter.andGroup.expressions[0].filter.inListFilter.values,['Android','iOS']);assert.equal(crashBody(query).requests[0].metrics.map(m=>m.name).join(','),'crashAffectedUsers,crashFreeUsersRate');});
+test('web channel queries platform web instead of Android and iOS',()=>{
+ const requests=reportsBody({app:'ua-lab',days:7,country:'all',os:'all',channel:'web'}).requests;
+ assert.deepEqual(requests[0].dimensionFilter.andGroup.expressions[0].filter.inListFilter.values,['web']);
+ const androidWeb=reportsBody({app:'ua-lab',days:7,country:'all',os:'android',channel:'web'}).requests[0].dimensionFilter.andGroup.expressions;
+ assert.deepEqual(androidWeb[0].filter.inListFilter.values,['web']);
+ assert.equal(androidWeb.some(e=>e.filter?.fieldName==='operatingSystem'&&e.filter.stringFilter.value==='Android'),true);
+});
 test('period users never summed from daily counts; missing days remain in denominator',()=>{const data=parseReports(reports,query,'550050295',crash);assert.equal(data.activeUsers,10);assert.equal(data.averageDau,2);assert.equal(data.sessions,40);assert.equal(data.newUsers,3);assert.equal(data.engagementRate,0.7);assert.equal(data.crashFreeUsersRate,0.95);assert.equal(data.firstUser[0].source,'google');assert.equal(data.countries[0].country,'South Korea');assert.equal(data.countries[0].countryId,'KR');assert.equal(data.versions[0].version,'1.2.0');assert.equal(data.timeZone,'Asia/Seoul');});
 test('valid empty reports yield zero, malformed reports do not',()=>{const empty=structuredClone(reports);empty.reports.forEach(r=>delete r.rows);assert.equal(parseReports(empty,query,'550050295').activeUsers,0);assert.throws(()=>parseReports({},query,'550050295'));const broken=structuredClone(reports);broken.reports[0].rows[0].metricValues[0].value='oops';assert.throws(()=>parseReports(broken,query,'550050295'));});
 test('missing credentials cause no external requests',async()=>{let called=false;await assert.rejects(accessToken('','',async()=>{called=true;}),/not_configured/);assert.equal(called,false);});
@@ -38,6 +45,7 @@ test('setup probe uses a single activeUsers request not the deep P1 batch',async
  });
  assert.equal(body.requests.length,1);
  assert.deepEqual(body.requests[0].metrics,[{name:'activeUsers'}]);
+ assert.equal(body.requests[0].dimensionFilter,undefined);
 });
 test('crash report failure still returns main metrics',async()=>{
  let n=0;
