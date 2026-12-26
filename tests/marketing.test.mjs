@@ -50,7 +50,7 @@ test('google ads credential validation',()=>{
 });
 
 test('google ads fetches daily spend with v26 and OAuth only, including legacy credentials',async()=>{
- const {fetchGoogleAdsDailySpend}=await import('../lib/marketing-google.mts');
+ const {fetchGoogleAdsCampaignSpend}=await import('../lib/marketing-google.mts');
  const original=globalThis.fetch;
  const base={client_id:'a',client_secret:'b',refresh_token:'c',customer_id:'123-456-7890'};
  try{
@@ -59,10 +59,11 @@ test('google ads fetches daily spend with v26 and OAuth only, including legacy c
    globalThis.fetch=async(url,options)=>{
     calls.push({url:String(url),options});
     if(String(url)==='https://oauth2.googleapis.com/token')return Response.json({access_token:'access'});
-    return Response.json([{results:[{segments:{date:'2026-12-25'},metrics:{costMicros:'2500000'}}]}]);
+    return Response.json([{results:[{campaign:{id:'1',name:'Sudoku',appCampaignSetting:{appId:'com.nolsoopgames.sudoku',appStore:'GOOGLE_APP_STORE'}},segments:{date:'2026-12-25'},metrics:{costMicros:'2500000'}}]}]);
    };
    const creds=validateGoogleAdsCreds({...base,...extra});
-   assert.deepEqual(await fetchGoogleAdsDailySpend(creds,'2026-12-25','2026-12-25'),[{date:'2026-12-25',spend:2.5}]);
+   assert.deepEqual((await fetchGoogleAdsCampaignSpend(creds,'2026-12-25','2026-12-25')).days,[{unitId:'1',date:'2026-12-25',spend:2.5,currency:'USD'}]);
+   assert.match(JSON.parse(calls[1].options.body).query,/FROM campaign /);
    assert.equal(calls.length,2);
    assert.equal(calls[1].url,'https://googleads.googleapis.com/v26/customers/1234567890/googleAds:searchStream');
    assert.equal(calls[1].options.headers.Authorization,'Bearer access');

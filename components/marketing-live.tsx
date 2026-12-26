@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import type {AppRecord} from '@/lib/apps';
 import {appColor} from '@/lib/app-colors';
-import {cpi,rollupMarketing,type MarketingDay,type MarketingSource} from '@/lib/marketing-format.mts';
+import {cpi,rollupMarketing,fmtSpend as formatCurrencySpend,type MarketingDay,type MarketingSource} from '@/lib/marketing-format.mts';
 import TrendChart from './trend-chart';
 import AppToggle,{useAppFilter} from './app-toggle';
 
@@ -54,7 +54,19 @@ export default function MarketingLive({apps,app,days,startDate,endDate,revenueBy
  const [fetchedNewUsers,setFetchedNewUsers]=useState<Record<string,number>>({});
  const [loading,setLoading]=useState(true);
  const [selected,setSelected]=useState<Set<MarketingSource>>(()=>new Set(ALL_SOURCES));
+ const [unclassified,setUnclassified]=useState<{spend:number;currency:string;source:MarketingSource}[]>([]);
  const targets=apps.filter(a=>!app||a.id===app);
+ useEffect(()=>{
+  const controller=new AbortController();
+  setUnclassified([]);
+  if(!app){
+   fetch('/api/marketing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({startDate,endDate}),signal:controller.signal})
+    .then(async r=>r.ok?await r.json() as {data?:{unclassified?:{spend:number;currency:string;source:MarketingSource}[]}}:null)
+    .then(v=>{if(!controller.signal.aborted)setUnclassified(v?.data?.unclassified||[]);})
+    .catch(()=>{});
+  }
+  return ()=>controller.abort();
+ },[app,startDate,endDate]);
  useEffect(()=>{onLoadingChange?.(loading);return ()=>onLoadingChange?.(false);},[loading,onLoadingChange]);
  useEffect(()=>{
   const controller=new AbortController();let active=true;setLoading(true);setResults({});setFetchedNewUsers({});
@@ -194,6 +206,13 @@ export default function MarketingLive({apps,app,days,startDate,endDate,revenueBy
     });
    })()}
   </div>
+  {!app&&!loading&&appFilter.allOn&&(()=>{
+   const rows=unclassified.filter(r=>selected.size===0||selected.has(r.source));
+   if(!rows.length)return null;
+   const byCurrency=new Map<string,number>();
+   for(const r of rows)byCurrency.set(r.currency,(byCurrency.get(r.currency)||0)+r.spend);
+   return <p className="note">미분류 광고비: {[...byCurrency].map(([currency,spend])=>formatCurrencySpend(spend,currency)).join(' · ')} · <a href="/connections#marketing">캠페인별 앱 연결 →</a></p>;
+  })()}
   {showCharts&&!!chartSeries.length&&!loading&&<div className="panel" style={{marginTop:20}}><div className="sectiontitle"><h2>일별 마케팅 비용</h2><span>{channelLbl}</span></div><TrendChart series={chartSeries}/></div>}
  </section>;
 }

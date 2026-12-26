@@ -4,6 +4,7 @@ import type {AppRecord} from '@/lib/apps';
 import {LabelText} from './field-help';
 import {HELP} from '@/lib/connection-help';
 import MetricTable from './metric-table';
+import MarketingCampaigns from './marketing-campaigns';
 
 type Account={id:string;platform:string;label:string;appId:string;externalId:string;lastSyncAt:string|null;lastError:string|null};
 type Setup={accounts:Account[];publicKey:JsonWebKey;kid:string};
@@ -35,7 +36,6 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
  const [days,setDays]=useState<DayRow[]>([]);
  // Advanced API (collapsed)
  const [platform,setPlatform]=useState<'google_ads'|'meta'>('meta');
- const [apiApp,setApiApp]=useState(apps[0]?.id||'');
  const [accessToken,setAccessToken]=useState('');
  const [adAccountId,setAdAccountId]=useState('');
  const [clientId,setClientId]=useState('');
@@ -44,12 +44,13 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
  const [customerId,setCustomerId]=useState('');
  const [syncStart,setSyncStart]=useState(()=>isoDaysAgo(7));
  const [syncEnd,setSyncEnd]=useState(todayIso);
+ const [campaignRevision,setCampaignRevision]=useState(0);
 
  const appName=(id:string)=>apps.find(a=>a.id===id)?.name||id;
 
  useEffect(()=>{
-  if(apps[0]){if(!appId)setAppId(apps[0].id);if(!apiApp)setApiApp(apps[0].id);}
- },[apps,appId,apiApp]);
+  if(apps[0]){if(!appId)setAppId(apps[0].id);}
+ },[apps,appId]);
 
  async function refreshSetup(){
   try{
@@ -100,13 +101,13 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
  }
 
  async function saveApi(){
-  if(!setup||busy||!apiApp)return;setBusy(true);
+  if(!setup||busy)return;setBusy(true);
   try{
    const creds=platform==='meta'
     ?{access_token:accessToken,ad_account_id:adAccountId}
     :{client_id:clientId,client_secret:clientSecret,refresh_token:refreshToken,customer_id:customerId};
    const envelope=await seal(creds,setup.publicKey,setup.kid,'marketing');
-   const r=await fetch('/api/marketing/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...envelope,platform,appId:apiApp,label:platform==='meta'?'Meta':'Google Ads'})});
+   const r=await fetch('/api/marketing/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...envelope,platform,label:platform==='meta'?'Meta':'Google Ads'})});
    const v=await r.json() as {message?:string};if(!r.ok)throw Error(v.message||'저장 실패');
    setMessage(v.message||'API 계정을 저장했습니다.');
    setAccessToken('');setClientSecret('');setRefreshToken('');
@@ -120,7 +121,8 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
   try{
    const r=await fetch('/api/marketing/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({startDate:syncStart,endDate:syncEnd})});
    const v=await r.json() as {message?:string};if(!r.ok)throw Error(v.message);
-   setMessage(v.message||'동기화 완료');await refreshSetup();await refreshDays();
+   await refreshSetup();await refreshDays();setCampaignRevision(n=>n+1);
+   setMessage(v.message||'동기화 완료');
   }catch(e){setMessage(e instanceof Error?e.message:'동기화 실패');}
   finally{setBusy(false);}
  }
@@ -131,7 +133,7 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
   try{
    const r=await fetch('/api/marketing/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',id})});
    const v=await r.json() as {message?:string};if(!r.ok)throw Error(v.message);
-   setMessage(v.message||'삭제했습니다.');await refreshSetup();
+   setCampaignRevision(n=>n+1);setMessage(v.message||'삭제했습니다.');await refreshSetup();
   }catch(e){setMessage(e instanceof Error?e.message:'삭제 실패');}
   finally{setBusy(false);}
  }
@@ -238,11 +240,13 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
    <div className="setupactions"><button type="button" className="setupbutton" disabled={busy||!csv.trim()} onClick={()=>void saveCsv()}>CSV 저장</button></div>
   </details>
 
+  <MarketingCampaigns apps={apps} startDate={listStart} endDate={listEnd} revision={campaignRevision} onChanged={refreshDays}/>
+
   <details className="marketing-more">
    <summary>고급 · Meta / Google Ads 자동 가져오기 (선택)</summary>
    <p className="note">대부분은 위 수동 입력만으로 충분합니다. API는 토큰이 있을 때만 사용하세요. Meta가 설정이 더 단순합니다.</p>
    {!!setup?.accounts.length&&<div className="appslist" style={{marginTop:12}}>{setup.accounts.map(a=><div className="approw" key={a.id}>
-    <div className="meta"><strong>{a.platform==='meta'?'Meta':'Google Ads'}</strong><span>{a.externalId} · {appName(a.appId)}{a.lastSyncAt?` · ${new Date(a.lastSyncAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}`:''}{a.lastError?` · ${a.lastError}`:''}</span></div>
+    <div className="meta"><strong>{a.platform==='meta'?'Meta':'Google Ads'}</strong><span>{a.externalId}{a.lastSyncAt?` · ${new Date(a.lastSyncAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}`:''}{a.lastError?` · ${a.lastError}`:''}</span></div>
     <button type="button" className="refresh" disabled={busy} onClick={()=>void removeAccount(a.id)}>삭제</button>
    </div>)}</div>}
    {!!setup?.accounts.length&&<div className="setupactions">
@@ -252,7 +256,6 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
    </div>}
    <div className="form" style={{marginTop:16}}>
     <label>플랫폼<select value={platform} onChange={e=>setPlatform(e.target.value as 'google_ads'|'meta')}><option value="meta">Meta</option><option value="google_ads">Google Ads</option></select></label>
-    <label>귀속 앱<select value={apiApp} onChange={e=>setApiApp(e.target.value)}>{apps.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
     {platform==='meta'?<>
      <label><LabelText help={HELP.metaAccessToken}>Access token</LabelText><input type="password" value={accessToken} onChange={e=>setAccessToken(e.target.value)} autoComplete="off"/></label>
      <label><LabelText help={HELP.metaAdAccountId}>Ad account ID</LabelText><input value={adAccountId} onChange={e=>setAdAccountId(e.target.value)} placeholder="act_…"/></label>
@@ -262,7 +265,7 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
      <label><LabelText help={HELP.googleAdsRefreshToken}>refresh_token</LabelText><input type="password" value={refreshToken} onChange={e=>setRefreshToken(e.target.value)} autoComplete="off"/></label>
      <label><LabelText help={HELP.googleAdsCustomerId}>customer_id</LabelText><input value={customerId} onChange={e=>setCustomerId(e.target.value)} placeholder="123-456-7890"/></label>
     </>}
-    <button type="button" className="setupbutton" disabled={busy||!setup||!apiApp} onClick={()=>void saveApi()}>API 계정 저장</button>
+    <button type="button" className="setupbutton" disabled={busy||!setup} onClick={()=>void saveApi()}>API 계정 저장</button>
    </div>
   </details>
  </section>;
