@@ -41,7 +41,6 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
  const [clientId,setClientId]=useState('');
  const [clientSecret,setClientSecret]=useState('');
  const [refreshToken,setRefreshToken]=useState('');
- const [developerToken,setDeveloperToken]=useState('');
  const [customerId,setCustomerId]=useState('');
  const [syncStart,setSyncStart]=useState(()=>isoDaysAgo(7));
  const [syncEnd,setSyncEnd]=useState(todayIso);
@@ -105,7 +104,7 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
   try{
    const creds=platform==='meta'
     ?{access_token:accessToken,ad_account_id:adAccountId}
-    :{client_id:clientId,client_secret:clientSecret,refresh_token:refreshToken,developer_token:developerToken,customer_id:customerId};
+    :{client_id:clientId,client_secret:clientSecret,refresh_token:refreshToken,customer_id:customerId};
    const envelope=await seal(creds,setup.publicKey,setup.kid,'marketing');
    const r=await fetch('/api/marketing/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...envelope,platform,appId:apiApp,label:platform==='meta'?'Meta':'Google Ads'})});
    const v=await r.json() as {message?:string};if(!r.ok)throw Error(v.message||'저장 실패');
@@ -261,7 +260,6 @@ export default function MarketingSetup({apps}:{apps:AppRecord[]}){
      <label><LabelText help={HELP.googleAdsClientId}>client_id</LabelText><input value={clientId} onChange={e=>setClientId(e.target.value)} autoComplete="off"/></label>
      <label><LabelText help={HELP.googleAdsClientSecret}>client_secret</LabelText><input type="password" value={clientSecret} onChange={e=>setClientSecret(e.target.value)} autoComplete="off"/></label>
      <label><LabelText help={HELP.googleAdsRefreshToken}>refresh_token</LabelText><input type="password" value={refreshToken} onChange={e=>setRefreshToken(e.target.value)} autoComplete="off"/></label>
-     <label><LabelText help={HELP.googleAdsDeveloperToken}>developer_token</LabelText><input type="password" value={developerToken} onChange={e=>setDeveloperToken(e.target.value)} autoComplete="off"/></label>
      <label><LabelText help={HELP.googleAdsCustomerId}>customer_id</LabelText><input value={customerId} onChange={e=>setCustomerId(e.target.value)} placeholder="123-456-7890"/></label>
     </>}
     <button type="button" className="setupbutton" disabled={busy||!setup||!apiApp} onClick={()=>void saveApi()}>API 계정 저장</button>

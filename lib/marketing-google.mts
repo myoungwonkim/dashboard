@@ -4,7 +4,6 @@ export type GoogleAdsCreds={
  client_id:string;
  client_secret:string;
  refresh_token:string;
- developer_token:string;
  customer_id:string; // digits only
  login_customer_id?:string;
 };
@@ -19,11 +18,10 @@ export function validateGoogleAdsCreds(raw:unknown):GoogleAdsCreds{
  const client_id=String(o.client_id||'').trim();
  const client_secret=String(o.client_secret||'').trim();
  const refresh_token=String(o.refresh_token||'').trim();
- const developer_token=String(o.developer_token||'').trim();
  const customer_id=normalizeCustomerId(String(o.customer_id||''));
  const login_customer_id=normalizeCustomerId(String(o.login_customer_id||''))||undefined;
- if(!client_id||!client_secret||!refresh_token||!developer_token||customer_id.length<6)throw Error('invalid_google_ads');
- return {client_id,client_secret,refresh_token,developer_token,customer_id,login_customer_id};
+ if(!client_id||!client_secret||!refresh_token||customer_id.length<6)throw Error('invalid_google_ads');
+ return {client_id,client_secret,refresh_token,customer_id,login_customer_id};
 }
 
 async function accessToken(c:GoogleAdsCreds){
@@ -45,11 +43,10 @@ export async function fetchGoogleAdsDailySpend(c:GoogleAdsCreds,startDate:string
  const query=`SELECT segments.date, metrics.cost_micros FROM customer WHERE segments.date BETWEEN '${startDate}' AND '${endDate}' ORDER BY segments.date`;
  const headers:Record<string,string>={
   Authorization:`Bearer ${token}`,
-  'developer-token':c.developer_token,
   'Content-Type':'application/json',
  };
  if(c.login_customer_id)headers['login-customer-id']=c.login_customer_id;
- const res=await fetch(`https://googleads.googleapis.com/v18/customers/${c.customer_id}/googleAds:searchStream`,{
+ const res=await fetch(`https://googleads.googleapis.com/v26/customers/${c.customer_id}/googleAds:searchStream`,{
   method:'POST',
   headers,
   body:JSON.stringify({query}),

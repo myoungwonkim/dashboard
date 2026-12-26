@@ -190,6 +190,7 @@ export const HELP={
    'Google Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보.',
    'OAuth 2.0 클라이언트 ID(웹 또는 데스크톱)를 만든 뒤 클라이언트의 클라이언트 ID를 복사합니다.',
    'Google Ads API를 사용 설정한 프로젝트여야 합니다.',
+   '같은 프로젝트의 Google Ads API 개요 페이지에서 실제 광고 계정에 대한 API 접근 권한(Explorer 이상)을 신청합니다.',
   ],
   link:{href:'https://console.cloud.google.com/apis/credentials',label:'사용자 인증 정보'},
  },
@@ -208,15 +209,6 @@ export const HELP={
    '발급된 refresh_token을 이 칸에 넣습니다. access_token이 아닙니다.',
   ],
   link:{href:'https://developers.google.com/oauthplayground/',label:'OAuth Playground'},
- },
- googleAdsDeveloperToken:{
-  title:'Google Ads developer_token',
-  steps:[
-   'ads.google.com → 도구 및 설정(도구 아이콘) → 설정 → API 센터.',
-   '개발자 토큰을 신청·복사합니다. 테스트 계정 토큰은 조회 제약이 있을 수 있습니다.',
-   'API 센터 메뉴명은 계정 UI에서 「API Center」로 표시됩니다.',
-  ],
-  link:{href:'https://ads.google.com/aw/apicenter',label:'Google Ads API 센터'},
  },
  googleAdsCustomerId:{
   title:'Google Ads customer_id',

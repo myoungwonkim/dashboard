@@ -51,7 +51,7 @@ export async function POST(req:Request){
     const message=({
      google_auth_failed:'Google OAuth 갱신 실패',
      google_ads_permission:'Google Ads 권한 부족',
-     google_ads_bad_request:'Google Ads 요청 거부 (개발자 토큰·고객 ID 확인)',
+     google_ads_bad_request:'Google Ads 요청 거부 (Google Cloud 프로젝트의 API 접근 권한·고객 ID 확인)',
      meta_permission:'Meta 토큰 권한 부족',
      meta_api_error:'Meta API 오류',
     } as Record<string,string>)[code]||code;
