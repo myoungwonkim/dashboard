@@ -37,8 +37,6 @@ export async function POST(req:Request){
   }
   const platform=String(body.platform||'');
   const label=String(body.label||'').trim()||(platform==='google_ads'?'Google Ads':'Meta Ads');
-  const appId=String(body.appId||'').trim();
-  if(!appId)return json({message:'비용을 귀속할 앱을 선택하세요.'},400);
   const config=envelopeConfig();
   let creds:unknown;let externalId='';
   if(body.version===1&&body.ciphertext){
@@ -56,19 +54,25 @@ export async function POST(req:Request){
    creds=m;
   }else return json({message:'platform은 google_ads 또는 meta 입니다.'},400);
 
-  const id=String(body.id||`${platform}_${externalId}_${appId}`).slice(0,80);
+  const same=(await db.select().from(marketingAccounts).where(eq(marketingAccounts.platform,platform)).all())
+   .filter(a=>a.externalId===externalId);
+  const existing=same[0];
+  const id=existing?.id||String(`${platform}_${externalId}`).slice(0,80);
   const envelope=body.version===1&&body.ciphertext
    ?{version:body.version,kid:body.kid,iv:body.iv,wrappedKey:body.wrappedKey,ciphertext:body.ciphertext}
    :await seal(creds,JSON.parse(config.publicKey),config.kid,'marketing');
   const now=new Date().toISOString();
-  const existing=await db.select().from(marketingAccounts).where(eq(marketingAccounts.id,id)).get();
   if(existing){
    await db.update(marketingAccounts).set({
-    platform,label,appId,externalId,envelope:JSON.stringify(envelope),verifiedAt:now,lastError:null,
+    platform,label,externalId,envelope:JSON.stringify(envelope),verifiedAt:now,lastError:null,
    }).where(eq(marketingAccounts.id,id));
+   // Consolidate duplicate connections created by the previous per-app setup.
+   for(const duplicate of same.slice(1)){
+    await db.delete(marketingAccounts).where(eq(marketingAccounts.id,duplicate.id));
+   }
   }else{
    await db.insert(marketingAccounts).values({
-    id,platform,label,appId,externalId,envelope:JSON.stringify(envelope),createdAt:now,verifiedAt:now,
+    id,platform,label,appId:'',externalId,envelope:JSON.stringify(envelope),createdAt:now,verifiedAt:now,
    });
   }
   return json({ok:true,id,message:`${label} 계정을 저장했습니다. 「동기화」로 일별 비용을 가져오세요.`});

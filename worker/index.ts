@@ -17,8 +17,9 @@ import * as marketingApi from '../app/api/marketing/route';
 import * as marketingSetup from '../app/api/marketing/setup/route';
 import * as marketingSync from '../app/api/marketing/sync/route';
 import * as marketingUpload from '../app/api/marketing/upload/route';
+import * as marketingCampaigns from '../app/api/marketing/campaigns/route';
 import {runStoreBatch} from '../lib/store-batch.mts';
-const routes:Record<string,Record<string,unknown>>={'/api/ga4':ga4,'/api/ga4/setup':ga4Setup,'/api/admob':admob,'/api/admob/setup':admobSetup,'/api/admob/oauth/start':start,'/api/admob/oauth/return':callback,'/api/apps':appsApi,'/api/play':playApi,'/api/play/setup':playSetup,'/api/asc':ascApi,'/api/asc/setup':ascSetup,'/api/store/batch':storeBatch,'/api/marketing':marketingApi,'/api/marketing/setup':marketingSetup,'/api/marketing/sync':marketingSync,'/api/marketing/upload':marketingUpload};
+const routes:Record<string,Record<string,unknown>>={'/api/ga4':ga4,'/api/ga4/setup':ga4Setup,'/api/admob':admob,'/api/admob/setup':admobSetup,'/api/admob/oauth/start':start,'/api/admob/oauth/return':callback,'/api/apps':appsApi,'/api/play':playApi,'/api/play/setup':playSetup,'/api/asc':ascApi,'/api/asc/setup':ascSetup,'/api/store/batch':storeBatch,'/api/marketing':marketingApi,'/api/marketing/setup':marketingSetup,'/api/marketing/sync':marketingSync,'/api/marketing/upload':marketingUpload,'/api/marketing/campaigns':marketingCampaigns};
 const PUBLIC_ASSETS=new Set(['/favicon.svg','/favicon.ico']);
 export async function handle(req:Request,env:any):Promise<Response>{
  const url=new URL(req.url),path=url.pathname;

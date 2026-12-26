@@ -1,3 +1,4 @@
+import type {AdReport,AdUnit,AdTarget} from './marketing-attribution.mts';
 /** Google Ads API — cost by day for one customer. */
 
 export type GoogleAdsCreds={
@@ -37,10 +38,10 @@ async function accessToken(c:GoogleAdsCreds){
  return v.access_token;
 }
 
-/** Returns daily spend in account currency units (cost_micros / 1e6). */
-export async function fetchGoogleAdsDailySpend(c:GoogleAdsCreds,startDate:string,endDate:string):Promise<{date:string;spend:number}[]>{
+/** Returns daily campaign spend in account currency units (cost_micros / 1e6). */
+export async function fetchGoogleAdsCampaignSpend(c:GoogleAdsCreds,startDate:string,endDate:string):Promise<AdReport>{
  const token=await accessToken(c);
- const query=`SELECT segments.date, metrics.cost_micros FROM customer WHERE segments.date BETWEEN '${startDate}' AND '${endDate}' ORDER BY segments.date`;
+ const query=`SELECT campaign.id, campaign.name, campaign.app_campaign_setting.app_id, campaign.app_campaign_setting.app_store, segments.date, metrics.cost_micros FROM campaign WHERE segments.date BETWEEN '${startDate}' AND '${endDate}' ORDER BY segments.date`;
  const headers:Record<string,string>={
   Authorization:`Bearer ${token}`,
   'Content-Type':'application/json',
@@ -58,15 +59,27 @@ export async function fetchGoogleAdsDailySpend(c:GoogleAdsCreds,startDate:string
   if(res.status===400)throw Error('google_ads_bad_request');
   throw Error(`google_ads_http_${res.status}:${t.slice(0,120)}`);
  }
- const body=await res.json() as {results?:{segments?:{date?:string};metrics?:{costMicros?:string}}[]}[];
- const byDate=new Map<string,number>();
+ const body=await res.json() as {error?:unknown;results?:{campaign?:{id?:string;name?:string;appCampaignSetting?:{appId?:string;appStore?:string}};segments?:{date?:string};metrics?:{costMicros?:string}}[]}[];
+ const units=new Map<string,AdUnit>();
+ const days=new Map<string,AdReport['days'][number]>();
  for(const chunk of Array.isArray(body)?body:[body]){
+  if(chunk.error)throw Error('google_ads_bad_request');
   for(const row of chunk.results||[]){
    const date=row.segments?.date;
    const micros=Number(row.metrics?.costMicros||0);
-   if(!date||!Number.isFinite(micros))continue;
-   byDate.set(date,(byDate.get(date)||0)+micros/1e6);
+   if(!date||!Number.isFinite(micros)||micros===0)continue;
+   const id=String(row.campaign?.id||'unknown');
+   const setting=row.campaign?.appCampaignSetting;
+   const targets:AdTarget[]=[];
+   if(setting?.appId)targets.push({
+    store:setting.appStore==='GOOGLE_APP_STORE'?'android':setting.appStore==='APPLE_APP_STORE'?'ios':'unknown',
+    id:String(setting.appId),
+   });
+   units.set(id,{unitId:id,campaignId:id,campaignName:row.campaign?.name||id,targets});
+   const key=JSON.stringify([id,date]);
+   const prev=days.get(key);
+   days.set(key,{unitId:id,date,spend:(prev?.spend||0)+micros/1e6,currency:'USD'});
   }
  }
- return [...byDate.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,spend])=>({date,spend}));
+ return {units:[...units.values()],days:[...days.values()]};
 }
