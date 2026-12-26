@@ -49,6 +49,29 @@ test('google ads credential validation',()=>{
  assert.throws(()=>validateGoogleAdsCreds({client_id:'a'}));
 });
 
+test('google ads fetches daily spend with v26 and OAuth only, including legacy credentials',async()=>{
+ const {fetchGoogleAdsDailySpend}=await import('../lib/marketing-google.mts');
+ const original=globalThis.fetch;
+ const base={client_id:'a',client_secret:'b',refresh_token:'c',customer_id:'123-456-7890'};
+ try{
+  for(const extra of [{},{developer_token:''},{developer_token:'legacy-token'}]){
+   const calls=[];
+   globalThis.fetch=async(url,options)=>{
+    calls.push({url:String(url),options});
+    if(String(url)==='https://oauth2.googleapis.com/token')return Response.json({access_token:'access'});
+    return Response.json([{results:[{segments:{date:'2026-12-25'},metrics:{costMicros:'2500000'}}]}]);
+   };
+   const creds=validateGoogleAdsCreds({...base,...extra});
+   assert.deepEqual(await fetchGoogleAdsDailySpend(creds,'2026-12-25','2026-12-25'),[{date:'2026-12-25',spend:2.5}]);
+   assert.equal(calls.length,2);
+   assert.equal(calls[1].url,'https://googleads.googleapis.com/v26/customers/1234567890/googleAds:searchStream');
+   assert.equal(calls[1].options.headers.Authorization,'Bearer access');
+   assert.equal('developer-token' in calls[1].options.headers,false);
+  }
+  for(const key of ['client_id','client_secret','refresh_token','customer_id'])assert.throws(()=>validateGoogleAdsCreds({...base,[key]:''}),/invalid_google_ads/);
+ }finally{globalThis.fetch=original;}
+});
+
 test('meta credential validation',()=>{
  assert.equal(normalizeAdAccountId('12345'),'act_12345');
  assert.equal(normalizeAdAccountId('act_99'),'act_99');

@@ -74,7 +74,7 @@ export async function POST(req:Request){
   return json({ok:true,id,message:`${label} 계정을 저장했습니다. 「동기화」로 일별 비용을 가져오세요.`});
  }catch(e){
   const msg=e instanceof Error?e.message:'';
-  if(msg==='invalid_google_ads')return json({message:'Google Ads 항목(client_id·secret·refresh_token·developer_token·customer_id)을 확인해 주세요.'},400);
+  if(msg==='invalid_google_ads')return json({message:'Google Ads 항목(client_id·secret·refresh_token·customer_id)을 확인해 주세요.'},400);
   if(msg==='invalid_meta')return json({message:'Meta access_token과 ad_account_id를 확인해 주세요.'},400);
   return json({message:'마케팅 계정 저장에 실패했습니다.'},502);
  }
