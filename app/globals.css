@@ -296,3 +296,13 @@ table.dense td.cell-text,table.dense th.cell-text,.cell-text{text-align:left;whi
 .marketing-adsets{margin-top:8px;font-size:12px}
 .marketing-adsets summary{cursor:pointer;color:#555}
 .marketing-adset{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #eee;min-width:220px}
+@media(max-width:720px){
+ .marketing-campaigns-table{min-width:640px}
+ .marketing-campaigns-table .cell-text{overflow-wrap:break-word}
+}
+.marketing-campaigns-table th{white-space:nowrap}
+.marketing-campaigns-table td:first-child{min-width:180px}
+.marketing-adset{flex-wrap:wrap}
+.marketing-adset>div{flex:1 1 140px;min-width:140px}
+.marketing-adset select{flex:0 1 auto;max-width:100%}
+.marketing-campaigns-table td:nth-child(2){min-width:150px}

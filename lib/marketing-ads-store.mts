@@ -58,6 +58,9 @@ export async function saveAdReport(
   statements.push(db.prepare(`DELETE FROM marketing_daily WHERE app_id=? AND source=? AND note=? AND date BETWEEN ? AND ?`)
    .bind(old.appId,account.platform,old.label,startDate,endDate));
  }
+ if(legacy.some(old=>old.appId)){
+  statements.push(db.prepare(`UPDATE marketing_accounts SET app_id='' WHERE platform=? AND external_id=?`).bind(account.platform,account.externalId));
+ }
  await db.batch(statements);
 }
 
